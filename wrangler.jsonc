@@ -1,0 +1,15 @@
+{
+  // QCC Job Site Workflow board — Cloudflare Worker + D1
+  "name": "qcc-schedule",
+  "main": "worker.js",
+  "compatibility_date": "2025-11-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "qcc-schedule-db",
+      "database_id": "PASTE-D1-DATABASE-ID-HERE"
+    }
+  ],
+  "observability": { "enabled": true }
+  // BOARD_KEY (the private link path) is a Secret set in the Cloudflare dashboard — never commit it here.
+}
