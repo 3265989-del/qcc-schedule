@@ -10,6 +10,7 @@
       "database_id": "7af6637a-2f7c-4189-beea-901b6da09fd6"
     }
   ],
+  "vars": { "PHOTO_FEED_URL": "https://photos.dangerus.com" },
   "observability": { "enabled": true }
   // BOARD_KEY (the private link path) is a Secret set in the Cloudflare dashboard — never commit it here.
 }

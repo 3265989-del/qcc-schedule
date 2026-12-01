@@ -97,6 +97,23 @@ export default {
         });
       }
 
+      if (a === 'jib-photos' && m === 'GET') {
+        const feedUrl = (env.PHOTO_FEED_URL || '').replace(/\/+$/, '');
+        if (!/^https:\/\/|^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(feedUrl)) return json({ photos: [], error: 'photo feed not configured' });
+        const cache = caches.default;
+        const ck = new Request(feedUrl + '/jib/photos');
+        let r = await cache.match(ck);
+        if (!r) {
+          const up = await fetch(feedUrl + '/jib/photos', { headers: { accept: 'application/json' } });
+          if (!up.ok) return json({ photos: [], error: 'feed returned ' + up.status });
+          const d = await up.json();
+          r = json({ photos: Array.isArray(d.photos) ? d.photos : [] });
+          r.headers.set('cache-control', 'public, max-age=30');
+          await cache.put(ck, r.clone());
+        }
+        return new Response(r.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+      }
+
       if (a === 'tasks' && route[2]) {
         const id = clean(route[2], 80);
         if (!/^[A-Za-z0-9_-]+$/.test(id)) return bad('bad id');

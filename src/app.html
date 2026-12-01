@@ -153,7 +153,8 @@ textarea{min-height:90px;resize:vertical}
     <div id="resp"></div>
   </section>
   <section class="view" id="v-photos">
-    <div class="tools" id="upTools">
+    <p class="note" id="feedNote">Photos come from <a href="https://dangerus.com/project" target="_blank" rel="noopener">dangerus.com/project</a> — upload, replace or caption them there and they show up here within about a minute.</p>
+    <div class="tools" id="upTools" style="display:none">
       <select id="upTask" aria-label="Attach photos to task"></select>
       <input id="upCap" placeholder="Caption (optional)" aria-label="Caption">
       <button class="pri" id="upBtn">Upload photos</button>
@@ -345,13 +346,23 @@ function renderMiles(){
 
 function itemOptions(exclude){let o='';walk((t,d)=>{if(exclude?.has(t.id))return;o+=`<option value="${esc(t.id)}">${'   '.repeat(d)}${esc(t.name)}</option>`});return o}
 const taskName=id=>BY[id]?.name||'General';
-async function renderPhotos(){
-  $('#upTools').style.display='flex';
-  const v=$('#upTask').value;$('#upTask').innerHTML='<option value="">General / no task</option>'+itemOptions();$('#upTask').value=v;
-  const list=[...photos].sort((a,b)=>(b.at||0)-(a.at||0));
-  await resolveNames(list.map(p=>p.by));
-  $('#pg').innerHTML=list.length?list.map(p=>`<figure class="ph" style="margin:0"><img loading="lazy" src="${BASE}photo/${encodeURIComponent(p.id)}" alt="${esc(p.caption||'Site photo')}" data-big="${esc(p.id)}"><div><b>${esc(p.caption||'Site photo')}</b>${esc(taskName(p.taskId))} · ${p.at?new Date(p.at).toLocaleDateString():''}${p.by?' · '+esc(names[p.by]||'Someone'):''}</div></figure>`).join(''):`<div class="empty">No photos yet.Pick a task, add a caption, and upload from your phone or computer.</div>`;
+let feed=null,feedAt=0,feedErr='';
+const safeUrl=u=>/^https:\/\/|^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(String(u||''))?String(u):'';
+async function loadFeed(force){
+  if(!force&&feed&&Date.now()-feedAt<60000)return;
+  try{const d=await api('api/jib-photos');feed=(d.photos||[]).filter(p=>safeUrl(p.url));feedErr=d.error||'';feedAt=Date.now()}
+  catch(e){feedErr=e.message||'unavailable'}
 }
+async function renderPhotos(){
+  if(!feed)$('#pg').innerHTML='<div class="empty">Loading photos from dangerus.com…</div>';
+  await loadFeed();
+  if(!$('#v-photos').classList.contains('show'))return;
+  const list=feed||[];
+  const fmtD=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};
+  $('#pg').innerHTML=list.length?list.map(p=>`<figure class="ph" style="margin:0"><img loading="lazy" src="${esc(safeUrl(p.url))}" alt="${esc(p.caption||'Site photo')}" data-src="${esc(safeUrl(p.url))}"><div><b>${esc(p.caption||'Site photo')}</b>${p.date?esc(fmtD(p.date)):''}</div></figure>`).join('')
+    :`<div class="empty">${feedErr?'Photos can’t be loaded right now ('+esc(feedErr)+'). They’re still safe on dangerus.com.':'No photos for this job yet. Upload them on dangerus.com/project.'}</div>`;
+}
+setInterval(()=>{if(document.visibilityState==='visible'&&$('#v-photos').classList.contains('show')){feedAt=0;renderPhotos()}},60000);
 function renderAll(){build();renderCounts();renderGantt();renderMiles();if($('#v-resp').classList.contains('show'))renderResp();if($('#v-photos').classList.contains('show'))renderPhotos();$('#addBtn').disabled=!canWrite}
 
 /* ---------- controls ---------- */
@@ -399,6 +410,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){close();$('#lb').classList.r
 $('#addBtn').addEventListener('click',()=>openTask(null,''));
 $('#subBtn').addEventListener('click',()=>{const p=editing.id;close();open.add(p);saveOpen();openTask(null,p)});
 document.body.addEventListener('click',e=>{
+  const fs=e.target.closest('[data-src]');if(fs){$('#lbImg').src=fs.dataset.src;$('#lb').classList.add('show');return}
   const big=e.target.closest('[data-big]');if(big){$('#lbImg').src=BASE+'photo/'+encodeURIComponent(big.dataset.big);$('#lb').classList.add('show');return}
   const ed=e.target.closest('[data-edit]');if(ed){openTask(ed.dataset.edit);return}
   const tg=e.target.closest('[data-tog]');if(tg){const id=tg.dataset.tog;open.has(id)?open.delete(id):open.add(id);saveOpen();renderGantt()}
