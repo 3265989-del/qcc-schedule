@@ -205,6 +205,15 @@ textarea{min-height:90px;resize:vertical}
   <label class="f" style="display:block"><input id="nameIn" placeholder="e.g. Russ – QCC" maxlength="60" style="width:100%"></label>
   <div class="act"><span></span><button class="pri" id="nameSave" type="button">Save</button></div>
 </div></div>
+<div class="dlg" id="partyDlg" role="dialog" aria-modal="true"><div class="card" style="max-width:440px">
+  <h2>Add a contractor</h2>
+  <form class="f" id="partyForm" onsubmit="return false">
+    <label class="w">Name in the list<input id="pName" placeholder="e.g. Fire Sprinkler Contractor" maxlength="60" required></label>
+    <label class="w">Short tag on the chart<input id="pShort" placeholder="e.g. Fire" maxlength="14"></label>
+  </form>
+  <p class="note">Everyone on the board will see it in the “Whose work” list.</p>
+  <div class="act"><button class="ghost" id="pCancel" type="button">Cancel</button><button class="pri" id="pSave" type="button">Add</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -218,12 +227,21 @@ const fmt=t=>isNaN(t)?'—':new Date(t).toLocaleDateString('en-US',{month:'short
 const iso=t=>new Date(t).toISOString().slice(0,10);
 const ST={done:['Complete','var(--done)'],late:['Overdue','var(--late)'],r:['Due within 3 days','var(--r)'],o:['Due within 7 days','var(--o)'],y:['Due within 14 days','var(--y)'],ok:['On track','var(--ok)']};
 const RANK={late:0,r:1,o:2,y:3,ok:4,done:5};
-const PARTIES=[['qcc','QCC (General Contractor, self-perform)','QCC','#111111'],['conc','Concrete Subcontractor','Concrete','#9e9e9e'],['elec','Electrical Subcontractor','Electrical','#f2a900'],['mech','Mechanical Contractor (HVAC & Hoods)','Mech','#0077c8'],['hme','HME / Jack in the Box (Low Voltage)','HME/JIB','#00a3a3'],['pave','Paving & Striping Subcontractor','Paving','#4a4a4a'],['land','Landscape Subcontractor','Landscape','#3c8d2f'],['paint','Painting Subcontractor','Paint','#d0621f'],['jib','Jack in the Box (Owner)','JIB','#6b2fa0'],['kit','Kitchen Installer / Vendor','Kitchen','#c2185b'],['sign','Sign Contractor','Sign','#0f8b8d'],['pse','PSE (Utility)','PSE','#8b5a2b'],['agency','City / Health Dept','Agency','#7a7a7a']];
-const PT=Object.fromEntries(PARTIES.map(p=>[p[0],p]));
+const BASE_PARTIES=[['qcc','QCC (General Contractor, self-perform)','QCC','#111111'],['conc','Concrete Contractor','Concrete','#9e9e9e'],['elec','Electrical Contractor','Electrical','#f2a900'],['mech','Mechanical Contractor (HVAC & Hoods)','Mech','#0077c8'],['hme','HME / Jack in the Box (Low Voltage)','HME/JIB','#00a3a3'],['pave','Paving & Striping Contractor','Paving','#4a4a4a'],['land','Landscape Contractor','Landscape','#3c8d2f'],['paint','Painting Contractor','Paint','#d0621f'],['plumb','Plumbing Contractor','Plumbing','#3b6fd8'],['jib','Jack in the Box (Owner)','JIB','#6b2fa0'],['kit','Kitchen Installer / Vendor','Kitchen','#c2185b'],['sign','Sign Contractor','Sign','#0f8b8d'],['pse','PSE (Utility)','PSE','#8b5a2b'],['agency','City / Health Dept','Agency','#7a7a7a']];
+let PARTIES=BASE_PARTIES.slice(),PT={},customParties=[];
+const EXTRA_COLORS=['#7b5ea7','#b5651d','#2a9d8f','#c0392b','#5d6d7e','#8e44ad','#16a085','#d35400','#27ae60','#2c3e50'];
+function setParties(list){
+  customParties=Array.isArray(list)?list.filter(p=>p&&/^[a-z0-9-]{1,40}$/.test(p.id)&&p.label):[];
+  PARTIES=BASE_PARTIES.concat(customParties.filter(c=>!BASE_PARTIES.some(b=>b[0]===c.id)).map(c=>[c.id,String(c.label).slice(0,60),String(c.short||c.label).slice(0,14),/^#[0-9a-f]{6}$/i.test(c.color)?c.color:'#5d6d7e']));
+  PT=Object.fromEntries(PARTIES.map(p=>[p[0],p]));
+  const opts=PARTIES.map(p=>`<option value="${p[0]}">${esc(p[1])}</option>`).join('');
+  const w=$('#who').value,f=$('#fParty').value;
+  $('#who').innerHTML='<option value="">Everyone\u2019s work</option>'+opts;$('#who').value=PT[w]?w:(typeof who!=='undefined'&&PT[who]?who:'');
+  $('#fParty').innerHTML='<option value="">— not set —</option>'+opts+'<option value="__new">+ Add a new contractor…</option>';$('#fParty').value=PT[f]?f:'';
+}
 const ptag=k=>PT[k]?`<span class="pt" style="--pc:${PT[k][3]}" title="${esc(PT[k][1])}">${esc(PT[k][2])}</span>`:'';
 let who='';try{who=localStorage.getItem('jsw-who')||''}catch(e){}
-$('#who').innerHTML='<option value="">Everyone’s work</option>'+PARTIES.map(p=>`<option value="${p[0]}">${esc(p[1])}</option>`).join('');$('#who').value=who;
-$('#fParty').innerHTML='<option value="">— not set —</option>'+PARTIES.map(p=>`<option value="${p[0]}">${esc(p[1])}</option>`).join('');
+setParties([]);$('#who').value=PT[who]?who:'';
 let tasks=[],photos=[],canWrite=true,zoom=14,editing=null,presetParent='',logs=[];
 const names=new Proxy({},{get:(_,k)=>typeof k==='string'?k:''});
 const resolveNames=async()=>{};
@@ -465,6 +483,22 @@ $('#upFile').addEventListener('change',async e=>{
   $('#upBtn').disabled=false;$('#upCap').value='';if(ok){toast(`${ok} photo${ok>1?'s':''} added`);await poll()}
 });
 
+/* ---------- add contractor ---------- */
+let partyPrev='';
+$('#fParty').addEventListener('focus',()=>{partyPrev=$('#fParty').value});
+$('#fParty').addEventListener('change',()=>{if($('#fParty').value!=='__new'){partyPrev=$('#fParty').value;return}
+  $('#fParty').value=partyPrev;if(!askName())return;$('#pName').value='';$('#pShort').value='';$('#partyDlg').classList.add('show');setTimeout(()=>$('#pName').focus(),30)});
+$('#pCancel').addEventListener('click',()=>$('#partyDlg').classList.remove('show'));
+$('#pSave').addEventListener('click',async()=>{
+  const label=$('#pName').value.trim();if(!label){$('#pName').focus();return}
+  const short=$('#pShort').value.trim()||label.replace(/\s*(sub)?contractor\s*$/i,'').slice(0,14)||label.slice(0,14);
+  $('#pSave').disabled=true;
+  try{const d=await api('api/parties',{method:'POST',body:JSON.stringify({who:me,label,short})});
+    setParties(d.parties);$('#fParty').value=d.id;partyPrev=d.id;$('#partyDlg').classList.remove('show');toast('Added '+label);await poll()}
+  catch(e){toast('Could not add — '+(e?.message||''))}
+  $('#pSave').disabled=false});
+$('#pName').addEventListener('keydown',e=>{if(e.key==='Enter')$('#pSave').click()});
+
 /* ---------- name ---------- */
 function showMe(){$('#meName').textContent=me||'not set'}
 function askName(force){
@@ -490,6 +524,7 @@ async function poll(){
     for(const p of d.photos)P.set(p.id,p);
     if(d.log.length){logs=logs.concat(d.log);logSince=Math.max(logSince,...d.log.map(e=>e.id))}
     since=d.now-2000;
+    if(d.meta&&d.meta.parties!==poll.parties){poll.parties=d.meta.parties;try{setParties(JSON.parse(d.meta.parties||'[]'));if(poll.done)renderAll()}catch(e){}}
     if(d.meta){if(d.meta.title){$('#title').textContent=d.meta.title;document.title=d.meta.title}if(d.meta.subtitle)$('#subt').textContent=d.meta.subtitle}
     const changed=d.tasks.length||d.photos.length||d.log.length||!poll.done;
     tasks=[...T.values()];photos=[...P.values()];

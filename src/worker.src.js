@@ -151,6 +151,25 @@ export default {
         }
       }
 
+      if (a === 'parties' && m === 'POST') {
+        const body = await req.json().catch(() => ({}));
+        const name = who(body.who);
+        const label = clean(body.label, 60).trim();
+        const short = clean(body.short, 14).trim() || label.slice(0, 14);
+        if (!label) return bad('Name is required');
+        const row = await db.prepare(`SELECT v FROM meta WHERE k='parties'`).first();
+        const list = row ? JSON.parse(row.v || '[]') : [];
+        const existing = list.find(p => p.label.toLowerCase() === label.toLowerCase());
+        if (existing) return json({ ok: true, id: existing.id, parties: list });
+        let base = 'c-' + (label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'contractor');
+        let id = base, n = 2; while (list.some(p => p.id === id)) id = base + '-' + n++;
+        const colors = ['#7b5ea7', '#b5651d', '#2a9d8f', '#c0392b', '#5d6d7e', '#8e44ad', '#16a085', '#d35400', '#27ae60', '#2c3e50'];
+        list.push({ id, label, short, color: colors[list.length % colors.length] });
+        await db.prepare(`INSERT OR REPLACE INTO meta (k, v) VALUES ('parties', ?)`).bind(JSON.stringify(list)).run();
+        await addLog(db, { who: name, action: 'Added contractor', taskName: label, detail: `Tag “${short}” added to the Whose work list` });
+        return json({ ok: true, id, parties: list });
+      }
+
       if (a === 'restore' && route[2] && m === 'POST') {
         const body = await req.json().catch(() => ({}));
         const name = who(body.who);
