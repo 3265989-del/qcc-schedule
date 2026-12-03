@@ -137,6 +137,7 @@ textarea{min-height:90px;resize:vertical}
     </div>
   </div>
   <p class="note" id="status">Loading the shared schedule…</p>
+  <div id="filterBar" style="display:none;margin-top:10px;padding:10px 14px;border:2px solid var(--r);border-radius:8px;font-weight:600"><span id="filterTxt"></span> <button class="ed" id="filterClear" type="button" style="margin-left:8px">Show everyone’s work</button></div>
   <p class="note">Editing as <b id="meName"></b> · <button class="ed" id="meBtn" type="button">Change name</button></p>
   <div class="empty" id="seedBox" style="display:none">The board is empty. <button class="pri" id="seedBtn" type="button">Load the #8420 schedule</button></div>
 </header>
@@ -289,6 +290,7 @@ function renderResp(){
   }
   $('#resp').innerHTML=html||'<div class="empty">Nothing assigned to this party yet.</div>';
 }
+$('#filterClear').addEventListener('click',()=>{$('#who').value='';$('#who').dispatchEvent(new Event('change'))});
 $('#who').addEventListener('change',e=>{who=e.target.value;try{localStorage.setItem('jsw-who',who)}catch(_){}
   if(who)tasks.forEach(t=>{if(hasKids(t.id)&&anyHit(t.id))open.add(t.id)});renderAll()});
 
@@ -381,7 +383,8 @@ async function renderPhotos(){
     :`<div class="empty">${feedErr?'Photos can’t be loaded right now ('+esc(feedErr)+'). They’re still safe on dangerus.com.':'No photos for this job yet. Upload them on dangerus.com/project.'}</div>`;
 }
 setInterval(()=>{if(document.visibilityState==='visible'&&$('#v-photos').classList.contains('show')){feedAt=0;renderPhotos()}},60000);
-function renderAll(){build();renderCounts();renderGantt();renderMiles();if($('#v-resp').classList.contains('show'))renderResp();if($('#v-photos').classList.contains('show'))renderPhotos();$('#addBtn').disabled=!canWrite}
+function showFilter(){const on=!!who&&!!PT[who];$('#filterBar').style.display=on?'block':'none';if(on)$('#filterTxt').textContent='Filter on: showing only '+PT[who][1]+' items.'}
+function renderAll(){showFilter();build();renderCounts();renderGantt();renderMiles();if($('#v-resp').classList.contains('show'))renderResp();if($('#v-photos').classList.contains('show'))renderPhotos();$('#addBtn').disabled=!canWrite}
 
 /* ---------- controls ---------- */
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{
