@@ -104,6 +104,8 @@ textarea{min-height:90px;resize:vertical}
 .gb.sum::before{left:-2px}.gb.sum::after{right:-2px}
 .gb.sum{overflow:visible}
 .crumb{font-size:12px;color:var(--mut)}
+#tip{position:fixed;z-index:70;max-width:min(460px,90vw);padding:8px 11px;border-radius:6px;background:var(--bg);color:var(--ink);border:1.5px solid var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.18);font-size:14px;line-height:1.35;pointer-events:none;display:none}
+#tip b{display:block;font-size:15px}#tip span{color:var(--mut);font-size:12px}
 .pt{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:11px;font-weight:700;line-height:1;padding:3px 6px;border-radius:4px;border:1.5px solid var(--pc);color:var(--ink);white-space:nowrap}
 .pt::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--pc)}
 .rtab{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
@@ -215,6 +217,7 @@ textarea{min-height:90px;resize:vertical}
   <p class="note">Everyone on the board will see it in the “Whose work” list.</p>
   <div class="act"><button class="ghost" id="pCancel" type="button">Cancel</button><button class="pri" id="pSave" type="button">Add</button></div>
 </div></div>
+<div id="tip" role="tooltip"></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -350,7 +353,7 @@ function renderGantt(){
       bar=`<div class="gb ${kids?'sum':''} ${s==='late'&&!kids?'late':''}" data-${kids?'tog':'edit'}="${esc(t.id)}" style="--c:${c};left:${l}px;width:${bw}px" title="${esc(t.name)}${s?' — '+ST[s][0]:''}"><i style="width:${r.pct}%"></i><span>${r.pct}%</span></div>`;
       if(!kids&&!isNaN(d0(t.due)))bar+=`<div class="dm" style="--c:${c};left:${x(r.due)+zoom/2}px" title="Goal ${fmt(r.due)}"></div>`;
       if(kids)bar+=`<div style="position:absolute;top:2px;left:${l+Math.max(zoom,(r.end-r.start)/DAY*zoom+zoom)+6}px;font-size:12px;font-weight:700;white-space:nowrap">${r.pct}%</div>`;}
-    rows+=`<div class="grow ${kids?'grp':''} lvl${depth}"><div class="gname" style="padding-left:${pad}px">${nm}<small style="padding-left:${kids?34:0}px">${sub}</small></div><div class="gtrack">${bar}</div></div>`;
+    rows+=`<div class="grow ${kids?'grp':''} lvl${depth}"><div class="gname" data-tip="${esc(t.id)}" style="padding-left:${pad}px">${nm}<small style="padding-left:${kids?34:0}px">${sub}</small></div><div class="gtrack">${bar}</div></div>`;
   });
   w.innerHTML=`<div style="position:relative;width:${nw+W}px">${rows}<div class="today" style="left:${nw+x(today)+zoom/2}px"><span>Today</span></div></div>`;
   if(!renderGantt.scrolled){renderGantt.scrolled=1;w.scrollLeft=Math.max(0,x(today)-W*0.15-60)}
@@ -485,6 +488,18 @@ $('#upFile').addEventListener('change',async e=>{
     catch(err){toast('Upload failed: '+(err?.message||f.name))}}
   $('#upBtn').disabled=false;$('#upCap').value='';if(ok){toast(`${ok} photo${ok>1?'s':''} added`);await poll()}
 });
+
+/* ---------- hover: full name ---------- */
+{const tip=$('#tip');
+  document.addEventListener('mouseover',e=>{const c=e.target.closest('[data-tip]');if(!c||!BY[c.dataset.tip]){tip.style.display='none';return}
+    const t=BY[c.dataset.tip],r=R[t.id]||{},kids=hasKids(t.id);
+    const sub=kids?`${r.n} item${r.n===1?'':'s'} · ${fmt(r.start)}–${fmt(r.end)}`:[t.owner||'',(r.start&&!isNaN(r.start))?`${fmt(r.start)}–${fmt(r.end)}`:'no dates yet',PT[t.party]?PT[t.party][1]:''].filter(Boolean).join(' · ');
+    tip.innerHTML=`<b>${esc(t.name)}</b><span>${esc(sub)}</span>`;tip.style.display='block';shownAt=Date.now();
+    const b=c.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+    let x=b.left+8,y=b.bottom+6;if(x+w>innerWidth-8)x=innerWidth-w-8;if(y+h>innerHeight-8)y=b.top-h-6;
+    tip.style.left=Math.max(8,x)+'px';tip.style.top=Math.max(8,y)+'px'});
+  let shownAt=0;document.addEventListener('scroll',()=>{if(Date.now()-shownAt>400)tip.style.display='none'},true);
+  document.addEventListener('mousedown',()=>{tip.style.display='none'});}
 
 /* ---------- add contractor ---------- */
 let partyPrev='';
