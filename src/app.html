@@ -339,7 +339,8 @@ function renderGantt(){
   const x=t=>(t-min)/DAY*zoom;
   let head='';
   for(let i=0;i<days;i++){const t=min+i*DAY,d=new Date(t);
-    if(d.getUTCDate()===1||i===0)head+=`<div class="mo" style="left:${x(t)}px">${d.toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'})}</div>`;
+    const dim=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();
+    if(d.getUTCDate()===1||(i===0&&(dim-d.getUTCDate()+1)*zoom>=100))head+=`<div class="mo" style="left:${x(t)}px">${d.toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'})}</div>`;
     if(zoom>=30||(zoom>=14&&d.getUTCDay()===1)||(zoom<14&&d.getUTCDay()===1&&d.getUTCDate()<=7))head+=`<div class="tk" style="left:${x(t)+zoom/2}px">${zoom>=30?d.getUTCDate():fmt(t)}</div>`;}
   let rows=`<div class="grow ghead"><div class="gname">Category / task</div><div class="gtrack">${head}</div></div>`;
   const vis=(t)=>{let p=BY[t.id]?.parent,g=0;while(p&&BY[p]&&g++<20){if(!open.has(p))return false;p=BY[p].parent}return true};
